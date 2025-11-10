@@ -19,9 +19,6 @@ const monthlyReportRoutes = require("./api/v1/routes/monthlyReportRoutes");
 // Error handler
 const errorHandler = require("./utils/errorHandler");
 
-// Schedule scheduler
-const { startScheduleScheduler } = require("./utils/scheduleScheduler");
-
 const app = express();
 
 // CORS middleware
@@ -83,7 +80,4 @@ const port = process.env.PORT || 3100;
 app.listen(port, () => {
   console.log(`✅ Server running on http://localhost:${port}`);
   console.log(`✅ CORS enabled for http://localhost:5173`);
-
-  // Initialize schedule scheduler
-  startScheduleScheduler();
 });

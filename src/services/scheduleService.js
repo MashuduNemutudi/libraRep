@@ -102,6 +102,7 @@ ${JSON.stringify(timetableData, null, 2)}
       const jsonEnd = scheduleJson.lastIndexOf("]") + 1;
       const cleanJson = scheduleJson.slice(jsonStart, jsonEnd);
       const scheduleArray = JSON.parse(cleanJson);
+      console.log(scheduleArray); // log the schedule to see if it works
       return scheduleArray;
     } catch (parseError) {
       console.error(
@@ -116,18 +117,18 @@ ${JSON.stringify(timetableData, null, 2)}
       error.message
     );
 
-    // Fallback to alternative models
-    const fallbackModels = ["models/gemini-pro"];
+    const fallbackModels = ["gemini-1.5-pro", "gemini-2.5-flash"];
 
     for (const modelName of fallbackModels) {
       try {
         console.log(`🔄 Trying fallback model: ${modelName}`);
-        const fallbackModel = genAI.getGenerativeModel({ model: modelName });
+        const fallbackModel = genAI.getGenerativeModel(
+          { model: modelName },
+          { apiVersion: "v1" }
+        );
         const fallbackResult = await fallbackModel.generateContent(prompt);
         const fallbackResponse = await fallbackResult.response;
         const fallbackText = await fallbackResponse.text();
-
-        console.log(`✅ Success with fallback model: ${modelName}`);
 
         const jsonStart = fallbackText.indexOf("[");
         const jsonEnd = fallbackText.lastIndexOf("]") + 1;

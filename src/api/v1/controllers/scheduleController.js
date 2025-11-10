@@ -1,4 +1,5 @@
 const ScheduleService = require("../../../services/scheduleService");
+const prisma = require("../../../config/prisma");
 
 exports.submitTimetable = async (req, res) => {
   try {

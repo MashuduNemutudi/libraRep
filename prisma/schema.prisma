@@ -24,6 +24,7 @@ model user {
 
   @@index([email])
   @@index([role])
+  notifications notification[]
 }
 
 enum UserRole {
@@ -292,4 +293,27 @@ model Timetable {
 
   @@index([studAssi_id])
   @@index([day])
+}
+
+model notification {
+  id          Int          @id @default(autoincrement())
+  title       String
+  message     String
+  type        NotificationType
+  user        user         @relation(fields: [user_id], references: [user_id])
+  user_id     Int
+  isRead      Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([user_id])
+  @@index([type])
+}
+
+enum NotificationType {
+  SHIFT
+  SCHEDULE
+  EXCHANGE
+  DISRUPTION
+  SYSTEM
 }

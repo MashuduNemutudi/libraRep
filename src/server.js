@@ -4,7 +4,7 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const path = require("path");
 
-// Import routes (CommonJS)
+// Import routes
 const authRoutes = require("./api/v1/routes/authRoutes");
 const shiftRoutes = require("./api/v1/routes/shiftRoutes");
 const shiftExchangeRoutes = require("./api/v1/routes/shiftExchangeRoutes");
@@ -15,6 +15,7 @@ const attendanceRoutes = require("./api/v1/routes/attendanceRoutes");
 const leaveRequestRoute = require("./api/v1/routes/leaveRequestRoute");
 const studentAssistantRoute = require("./api/v1/routes/studentAssistantRoute");
 const monthlyReportRoutes = require("./api/v1/routes/monthlyReportRoutes");
+const notificationRoutes = require("./api/v1/routes/notificationRoute");
 
 // Error handler
 const errorHandler = require("./utils/errorHandler");
@@ -66,10 +67,11 @@ app.use("/api/v1/attendances", attendanceRoutes);
 app.use("/api/v1/leave-requests", leaveRequestRoute);
 app.use("/api/v1/student-assistants", studentAssistantRoute);
 app.use("/api/v1/monthly-reports", monthlyReportRoutes);
+app.use("/api/v1/notification", notificationRoutes);
 
 // Default route
 app.get("/", (req, res) => {
-  res.json({ success: true, message: "Library backend running" });
+  res.json({ success: true, message: "eLibrary backend running" });
 });
 
 // Global error handler
@@ -77,7 +79,13 @@ app.use(errorHandler);
 
 // Start server
 const port = process.env.PORT || 3100;
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`✅ Server running on http://localhost:${port}`);
   console.log(`✅ CORS enabled for http://localhost:5173`);
+});
+
+//Code for initializing a socket
+const io = require("./socket").init(server);
+io.on("connection", (socket) => {
+  console.log("User connected!");
 });

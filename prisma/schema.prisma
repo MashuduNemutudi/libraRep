@@ -316,4 +316,5 @@ enum NotificationType {
   EXCHANGE
   DISRUPTION
   SYSTEM
+  LEAVE_REQUEST
 }

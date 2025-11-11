@@ -1,4 +1,11 @@
-const validTypes = ["SHIFT", "SCHEDULE", "EXCHANGE", "DISRUPTION", "SYSTEM"];
+const validTypes = [
+  "SHIFT",
+  "SCHEDULE",
+  "EXCHANGE",
+  "DISRUPTION",
+  "SYSTEM",
+  "LEAVE_REQUEST",
+];
 
 module.exports = (req, res, next) => {
   const { title, message, type } = req.body;

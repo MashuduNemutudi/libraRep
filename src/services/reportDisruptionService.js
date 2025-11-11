@@ -1,5 +1,7 @@
 const prisma = require("../config/prisma");
 const ScheduleService = require("./scheduleService");
+const { getIO } = require("../socket");
+const { createNotification } = require("./notificationService");
 
 // Helper function to update schedules for a closure
 const updateSchedulesForClosure = async (loc_id, closureDate) => {
@@ -34,12 +36,43 @@ const updateSchedulesForClosure = async (loc_id, closureDate) => {
       },
       data: {
         is_library_closure: true,
-        shift_Status: 'DEACTIVATED',
+        shift_Status: "DEACTIVATED",
       },
     });
   }
 
   return affectedSchedules.length;
+};
+const notifyStudentsInLocations = async (locationIds, closureDate, reason) => {
+  const io = getIO();
+
+  for (const locationId of locationIds) {
+    const students = await prisma.studentAssistant.findMany({
+      where: {
+        location_id: locationId,
+        status: "ACTIVE",
+      },
+      include: {
+        user: {
+          select: { user_id: true },
+        },
+      },
+    });
+
+    for (const student of students) {
+      const notification = await createNotification({
+        title: "Library Closure Notice",
+        message: `A disruption has been approved for your location on ${closureDate.toLocaleDateString()}: ${reason}`,
+        type: "DISRUPTION",
+        user_id: student.user.user_id,
+      });
+
+      io.to(student.user.user_id.toString()).emit(
+        "newNotification",
+        notification
+      );
+    }
+  }
 };
 
 const createDisruption = async (data) => {
@@ -93,7 +126,9 @@ const createDisruption = async (data) => {
     if (!locationIds.includes(studentLocationId)) {
       // For "both locations", student might not be in both, but they can still report
       // We'll allow it, but log it
-      console.log(`⚠️ Student ${student.name} reported closure for location(s) they might not be assigned to`);
+      console.log(
+        `⚠️ Student ${student.name} reported closure for location(s) they might not be assigned to`
+      );
     }
   }
 
@@ -110,7 +145,7 @@ const createDisruption = async (data) => {
         reason,
         closure_date: closureDate,
         loc_id: locationId,
-        closure_type: closure_type || 'OTHER',
+        closure_type: closure_type || "OTHER",
         reviewed_by: reviewed_by || null,
         reported_by_student_id: reported_by_student_id || null,
       },
@@ -139,11 +174,23 @@ const createDisruption = async (data) => {
     closures.push(closure);
 
     // Update schedules for this location
-    const schedulesUpdated = await updateSchedulesForClosure(locationId, closureDate);
+    const schedulesUpdated = await updateSchedulesForClosure(
+      locationId,
+      closureDate
+    );
+
+    if (!reported_by_student_id) {
+      // Admin-logged disruption: notify students immediately
+      await notifyStudentsInLocations([locationId], closureDate, reason);
+    }
     totalSchedulesUpdated += schedulesUpdated;
   }
 
-  console.log(`✅ Created ${closures.length} closure(s) and updated ${totalSchedulesUpdated} schedules for ${closureDate.toLocaleDateString()}`);
+  console.log(
+    `✅ Created ${
+      closures.length
+    } closure(s) and updated ${totalSchedulesUpdated} schedules for ${closureDate.toLocaleDateString()}`
+  );
 
   // If only one closure, return it directly; otherwise return array
   return closures.length === 1 ? closures[0] : closures;
@@ -168,7 +215,7 @@ const getAllDisruptions = async () => {
       },
     },
     orderBy: {
-      closure_date: 'desc',
+      closure_date: "desc",
     },
   });
 };
@@ -199,7 +246,7 @@ const getDisruptionsByLocation = async (location_id) => {
       },
     },
     orderBy: {
-      closure_date: 'desc',
+      closure_date: "desc",
     },
   });
 };
@@ -226,7 +273,7 @@ const getStudentReportedClosures = async () => {
       },
     },
     orderBy: {
-      created_Date: 'desc',
+      created_Date: "desc",
     },
   });
 };
@@ -248,7 +295,7 @@ const getAdminLoggedClosures = async () => {
       },
     },
     orderBy: {
-      closure_date: 'desc',
+      closure_date: "desc",
     },
   });
 };
@@ -260,6 +307,5 @@ module.exports = {
   getStudentReportedClosures,
   getAdminLoggedClosures,
   updateSchedulesForClosure,
+  notifyStudentsInLocations,
 };
-
-

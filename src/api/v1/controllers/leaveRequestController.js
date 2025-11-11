@@ -1,4 +1,3 @@
-const prisma = require("../../../config/prisma");
 const {
   getAllLeaveRequests,
   getPendingLeaveRequests,
@@ -10,7 +9,13 @@ const {
   updateLeaveRequestProof,
 } = require("../../../services/leaveRequestService");
 
-exports.createLeaveRequest = async (req, res, next) => {
+const prisma = require("../../../config/prisma");
+
+const { getIO } = require("../../../socket");
+const { createNotification } = require("../../../services/notificationService");
+
+//  Student creates leave request
+exports.createLeaveRequest = async (req, res) => {
   try {
     const studAssi_id = req.user.id;
     const { reviewed_by, reason, start_Date, end_date, leave_type } = req.body;
@@ -18,15 +23,22 @@ exports.createLeaveRequest = async (req, res, next) => {
     if (!reason || !start_Date || !end_date || !leave_type) {
       return res.status(400).json({
         success: false,
-        message: "Missing required fields: reason, start_Date, end_date, leave_type",
+        message:
+          "Missing required fields: reason, start_Date, end_date, leave_type",
       });
     }
 
-    const validLeaveTypes = ["SICK", "MATERNITY_LEAVE", "FAMILY_RESPONSIBILITY", "DAY_OFF"];
+    const validLeaveTypes = [
+      "SICK",
+      "MATERNITY_LEAVE",
+      "FAMILY_RESPONSIBILITY",
+      "DAY_OFF",
+    ];
     if (!validLeaveTypes.includes(leave_type)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid leave_type. Must be one of: SICK, MATERNITY_LEAVE, FAMILY_RESPONSIBILITY, DAY_OFF",
+        message:
+          "Invalid leave_type. Must be one of: SICK, MATERNITY_LEAVE, FAMILY_RESPONSIBILITY, DAY_OFF",
       });
     }
 
@@ -48,25 +60,98 @@ exports.createLeaveRequest = async (req, res, next) => {
 
     const leaveRequest = await createLeaveRequest(leaveRequestData);
 
-    const proofStatus = req.file 
-      ? `Proof file "${req.file.originalname}" uploaded successfully` 
-      : "No proof file provided";
+    // Notify Admin
+    const student = await prisma.studentAssistant.findUnique({
+      where: { stud_Assistance_id: studAssi_id },
+      include: { administrator: true },
+    });
+
+    if (student && student.administrator) {
+      const adminUserId = student.administrator.user_id;
+      const notification = await createNotification({
+        title: "New Leave Request",
+        message: `${student.name} requested leave from ${start_Date} to ${end_date}`,
+        type: "LEAVE_REQUEST",
+        user_id: adminUserId,
+      });
+
+      const io = getIO();
+      io.to(adminUserId.toString()).emit("newNotification", notification);
+    }
 
     res.status(201).json({
       success: true,
       message: "Leave request created successfully",
-      proof_upload: proofStatus,
-      data: {
-        ...leaveRequest,
-        proof_uploaded: !!req.file,
-        proof_file_size: req.file ? req.file.size : null,
-      },
+      data: leaveRequest,
     });
   } catch (error) {
     console.error("Error creating leave request:", error);
     res.status(500).json({
       success: false,
       message: error.message || "Error creating leave request",
+    });
+  }
+};
+
+// Admin updates leave request (approve/decline)
+exports.updateLeaveRequest = async (req, res) => {
+  try {
+    const reviewed_by = req.user.id;
+    const { leave_id, isGranted } = req.body;
+
+    if (!leave_id || !isGranted) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields: leave_id, isGranted",
+      });
+    }
+
+    const validStatuses = ["PENDING", "APPROVED", "DECLINED"];
+    if (!validStatuses.includes(isGranted)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Invalid isGranted. Must be one of: PENDING, APPROVED, DECLINED",
+      });
+    }
+
+    const leaveRequest = await updateLeaveRequestById(
+      parseInt(leave_id),
+      isGranted,
+      parseInt(reviewed_by)
+    );
+
+    //  Notify Student
+    const studentUserId = await prisma.studentAssistant.findUnique({
+      where: { stud_Assistance_id: leaveRequest.studAssi_id },
+      select: { user: { select: { user_id: true } } },
+    });
+
+    if (studentUserId) {
+      const notification = await createNotification({
+        title: "Leave Request Update",
+        message: `Your leave request has been ${isGranted}`,
+        type: "LEAVE_REQUEST",
+        user_id: studentUserId.user.user_id,
+      });
+
+      const io = getIO();
+      io.to(studentUserId.user.user_id.toString()).emit(
+        "newNotification",
+        notification
+      );
+    }
+
+    res.json({
+      success: true,
+      message: `The leave request has been ${isGranted}`,
+      data: leaveRequest,
+    });
+  } catch (error) {
+    console.error("Error updating leave request:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Error updating leave request",
     });
   }
 };
@@ -110,7 +195,7 @@ exports.getLeaveRequests = async (req, res, next) => {
     if (!admin) {
       return res.status(403).json({
         success: false,
-        message: 'Admin not found',
+        message: "Admin not found",
       });
     }
 
@@ -141,7 +226,7 @@ exports.getPendingLeaveRequests = async (req, res, next) => {
     if (!admin) {
       return res.status(403).json({
         success: false,
-        message: 'Admin not found',
+        message: "Admin not found",
       });
     }
 
@@ -234,7 +319,8 @@ exports.updateLeaveRequest = async (req, res, next) => {
     if (!validStatuses.includes(isGranted)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid isGranted. Must be one of: PENDING, APPROVED, DECLINED",
+        message:
+          "Invalid isGranted. Must be one of: PENDING, APPROVED, DECLINED",
       });
     }
 
@@ -243,7 +329,7 @@ exports.updateLeaveRequest = async (req, res, next) => {
       isGranted,
       parseInt(reviewed_by)
     );
-    
+
     res.json({
       success: true,
       message: `The leave request has been ${isGranted}`,
@@ -334,18 +420,30 @@ exports.getLeaveRequestProof = async (req, res, next) => {
       });
     }
 
-    const contentType = leaveRequest.proof_file_type || 'application/octet-stream';
+    const contentType =
+      leaveRequest.proof_file_type || "application/octet-stream";
     const defaultFileName = leaveRequest.proof_file_name || `proof_${leave_id}`;
-    const requestedFileName = (req.query && req.query.filename) ? String(req.query.filename) : defaultFileName;
-    const disposition = (req.query && req.query.disposition) ? String(req.query.disposition).toLowerCase() : 'attachment';
-    const safeDisposition = disposition === 'inline' ? 'inline' : 'attachment';
+    const requestedFileName =
+      req.query && req.query.filename
+        ? String(req.query.filename)
+        : defaultFileName;
+    const disposition =
+      req.query && req.query.disposition
+        ? String(req.query.disposition).toLowerCase()
+        : "attachment";
+    const safeDisposition = disposition === "inline" ? "inline" : "attachment";
 
-    const safeFileName = requestedFileName.replace(/[\r\n\0]/g, '').replace(/"/g, '');
+    const safeFileName = requestedFileName
+      .replace(/[\r\n\0]/g, "")
+      .replace(/"/g, "");
 
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Disposition', `${safeDisposition}; filename="${safeFileName}"`);
-    res.setHeader('Content-Length', leaveRequest.proof_file_content.length);
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader(
+      "Content-Disposition",
+      `${safeDisposition}; filename="${safeFileName}"`
+    );
+    res.setHeader("Content-Length", leaveRequest.proof_file_content.length);
 
     res.send(Buffer.from(leaveRequest.proof_file_content));
   } catch (error) {
@@ -356,4 +454,3 @@ exports.getLeaveRequestProof = async (req, res, next) => {
     });
   }
 };
-

@@ -2,43 +2,50 @@ const express = require("express");
 const router = express.Router();
 const shiftExchangeController = require("../controllers/shiftExchangeController");
 const authenticate = require("../middlewares/authenticate");
+const {
+  validateShiftExchangeRequest,
+  validateShiftExchangeResponse,
+} = require("../middlewares/shiftExchangeMiddleware");
 
-// Student Assistant routes
+// Student creates a shift exchange
 router.post(
   "/",
   authenticate("assistant"),
-  express.json(),
+  validateShiftExchangeRequest,
   shiftExchangeController.requestExchange
 );
 
-//This will braodcast the shift exhange to all the students under the same admin
+// Broadcast shift exchange to all students under same admin
 router.post(
   "/broadcast",
   authenticate("assistant"),
-  express.json(),
+  validateShiftExchangeRequest,
   shiftExchangeController.broadcastRequestExchange
 );
 
+// Respond to a shift exchange (accept/reject)
+router.put(
+  "/:id/respond",
+  authenticate("assistant"),
+  validateShiftExchangeResponse,
+  shiftExchangeController.respondToExchange
+);
+
+// Student views their exchanges
 router.get(
   "/my-exchanges",
   authenticate("assistant"),
   shiftExchangeController.getMyExchanges
 );
 
+// Student views pending requests
 router.get(
   "/pending",
   authenticate("assistant"),
   shiftExchangeController.getPendingRequests
 );
 
-router.put(
-  "/:id/respond",
-  authenticate("assistant"),
-  express.json(),
-  shiftExchangeController.respondToExchange
-);
-
-// Admin routes
+// Admin views all exchanges
 router.get(
   "/all",
   authenticate("admin"),

@@ -3,57 +3,47 @@ const express = require("express");
 const router = express.Router();
 const studentAssistantController = require("../controllers/studentAssistantController");
 const authenticate = require("../middlewares/authenticate");
-const uploadMiddleware = require("../middlewares/uploadMiddleware");
 
 router.post(
   "/addStudentAssistant",
-  authenticate('admin'),
+  authenticate("admin"),
   studentAssistantController.addStudentAssistant
 );
 
 router.get(
   "/displayAllStudentAssistants",
-  authenticate('admin'),
+  authenticate("admin"),
   studentAssistantController.displayAllStudentAssistants
 );
 
 router.get(
   "/displayStudentAssitantByEmail",
-  authenticate('admin'),
+  authenticate("admin"),
   studentAssistantController.displayStudentAssistantByEmail
 );
 
 router.delete(
   "/removeStudentAssitantByEmail",
-  authenticate('admin'),
+  authenticate("admin"),
   studentAssistantController.removeStudentAssistantByEmail
 );
 
 router.delete(
   "/hardDeleteStudentAssistant",
-  authenticate('admin'),
+  authenticate("admin"),
   studentAssistantController.hardDeleteStudentAssistantByEmail
-);
-
-// Student Assistant routes
-router.put(
-  "/uploadTimetable",
-  authenticate('assistant'),
-  uploadMiddleware,
-  studentAssistantController.uploadTimetable
 );
 
 router.get(
   "/myShifts",
-  authenticate('assistant'),
+  authenticate("assistant"),
   studentAssistantController.getMyShifts
 );
 
 router.get(
   "/studentsInMyLocation",
-  authenticate('assistant'),
+  authenticate("assistant"),
   studentAssistantController.getStudentsInMyLocation
 );
 
 module.exports = router;
-

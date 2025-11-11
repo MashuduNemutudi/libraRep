@@ -6,26 +6,16 @@ const {
   getMyExchanges,
   getPendingRequestsForStudent,
 } = require("../../../services/shiftExchangeService");
+const prisma = require("../../../config/prisma");
 
-/**
- * Request a new shift exchange
- */
+const { getIO } = require("../../../socket");
+
+const { createNotification } = require("../../../services/notificationService");
+
 exports.requestExchange = async (req, res) => {
   try {
     const requester_id = req.user.id;
     const { shiftFK_id, specific_assistant_id, reason } = req.body;
-
-    if (!shiftFK_id) {
-      return res
-        .status(400)
-        .json({ success: false, message: "shiftFK_id is required." });
-    }
-
-    if (!reason || reason.trim() === "") {
-      return res
-        .status(400)
-        .json({ success: false, message: "reason is required." });
-    }
 
     const newExchange = await requestExchange({
       shiftFK_id: parseInt(shiftFK_id),
@@ -36,6 +26,52 @@ exports.requestExchange = async (req, res) => {
         : null,
       reason: reason.trim(),
     });
+
+    const requester = await prisma.studentAssistant.findUnique({
+      where: { stud_Assistance_id: requester_id },
+      include: { administrator: true },
+    });
+
+    const io = getIO();
+
+    // ✅ Notify Admin
+    if (requester && requester.administrator) {
+      const adminNotification = await createNotification({
+        title: "New Shift Exchange Request",
+        message: `${requester.name} requested a shift exchange.`,
+        type: "EXCHANGE",
+        user_id: requester.administrator.user_id,
+      });
+      io.to(requester.administrator.user_id.toString()).emit(
+        "newNotification",
+        adminNotification
+      );
+    }
+
+    // ✅ Notify Other Students
+    const students = await prisma.studentAssistant.findMany({
+      where: {
+        location_id: requester.location_id,
+        campus: requester.campus,
+        createdBy: requester.createdBy,
+        stud_Assistance_id: { not: requester_id },
+        status: "ACTIVE",
+      },
+      select: { user: { select: { user_id: true } }, name: true },
+    });
+
+    for (const student of students) {
+      const studentNotification = await createNotification({
+        title: "Shift Exchange Available",
+        message: `${requester.name} wants to exchange a shift. Check pending requests.`,
+        type: "EXCHANGE",
+        user_id: student.user.user_id,
+      });
+      io.to(student.user.user_id.toString()).emit(
+        "newNotification",
+        studentNotification
+      );
+    }
 
     res.status(201).json({
       success: true,
@@ -53,23 +89,63 @@ exports.requestExchange = async (req, res) => {
   }
 };
 
+/**
+ * Broadcast shift exchange request
+ */
 exports.broadcastRequestExchange = async (req, res) => {
   try {
     const requester_id = req.user.id;
     const { shiftFK_id, reason } = req.body;
-
-    if (!shiftFK_id || !reason || reason.trim() === "") {
-      return res.status(400).json({
-        success: false,
-        message: "shiftFK_id and reason are required.",
-      });
-    }
 
     const exchange = await broadcastRequestExchange({
       shiftFK_id: parseInt(shiftFK_id),
       requester_id,
       reason: reason.trim(),
     });
+
+    const requester = await prisma.studentAssistant.findUnique({
+      where: { stud_Assistance_id: requester_id },
+      include: { administrator: true },
+    });
+
+    const io = getIO();
+
+    // ✅ Notify Admin
+    if (requester && requester.administrator) {
+      const adminNotification = await createNotification({
+        title: "Shift Exchange Broadcasted",
+        message: `${requester.name} broadcasted a shift exchange request.`,
+        type: "EXCHANGE",
+        user_id: requester.administrator.user_id,
+      });
+      io.to(requester.administrator.user_id.toString()).emit(
+        "newNotification",
+        adminNotification
+      );
+    }
+
+    // ✅ Notify Other Students
+    const students = await prisma.studentAssistant.findMany({
+      where: {
+        createdBy: requester.createdBy,
+        stud_Assistance_id: { not: requester_id },
+        status: "ACTIVE",
+      },
+      select: { user: { select: { user_id: true } }, name: true },
+    });
+
+    for (const student of students) {
+      const studentNotification = await createNotification({
+        title: "Shift Exchange Available",
+        message: `${requester.name} wants to exchange a shift. Check pending requests.`,
+        type: "EXCHANGE",
+        user_id: student.user.user_id,
+      });
+      io.to(student.user.user_id.toString()).emit(
+        "newNotification",
+        studentNotification
+      );
+    }
 
     res.status(201).json({
       success: true,
@@ -86,6 +162,75 @@ exports.broadcastRequestExchange = async (req, res) => {
   }
 };
 
+/**
+ * Respond to a shift exchange (accept or reject)
+ */
+exports.respondToExchange = async (req, res) => {
+  try {
+    const exchange_id = parseInt(req.params.id);
+    const { status, return_shift_id } = req.body;
+    const studAssi_id = req.user.id;
+
+    const updatedExchange = await respondToExchange(
+      exchange_id,
+      status,
+      studAssi_id,
+      return_shift_id ? parseInt(return_shift_id) : null
+    );
+
+    const io = getIO();
+
+    if (status === "ACCEPTED") {
+      // ✅ Notify Requester
+      const requesterNotification = await createNotification({
+        title: "Shift Exchange Accepted",
+        message: `${
+          updatedExchange.accepter.name
+        } accepted your exchange. You will work on ${updatedExchange.return_shift.shift_date.toLocaleDateString()}.`,
+        type: "EXCHANGE",
+        user_id: updatedExchange.requester.user.user_id,
+      });
+      io.to(updatedExchange.requester.user.user_id.toString()).emit(
+        "newNotification",
+        requesterNotification
+      );
+
+      // ✅ Notify Admin
+      const adminUserId =
+        updatedExchange.administrator?.user_id ||
+        updatedExchange.requester.createdBy;
+      if (adminUserId) {
+        const adminNotification = await createNotification({
+          title: "Shift Exchange Completed",
+          message: `${updatedExchange.requester.name} exchanged a shift with ${updatedExchange.accepter.name}.`,
+          type: "EXCHANGE",
+          user_id: adminUserId,
+        });
+        io.to(adminUserId.toString()).emit(
+          "newNotification",
+          adminNotification
+        );
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message:
+        status === "ACCEPTED"
+          ? "Shift exchange accepted! Your shifts have been swapped."
+          : "Shift exchange request rejected.",
+      data: updatedExchange,
+    });
+  } catch (error) {
+    console.error("Error updating shift exchange:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Error updating shift exchange request.",
+    });
+  }
+};
+
+// Other functions remain unchanged
 /**
  * Get all shift exchange requests (Admin view)
  */
@@ -108,60 +253,6 @@ exports.listAllExchanges = async (req, res) => {
   }
 };
 
-/**
- * Respond to a shift exchange (accept or reject)
- */
-exports.respondToExchange = async (req, res) => {
-  try {
-    const exchange_id = parseInt(req.params.id);
-    const { status, return_shift_id } = req.body;
-    const studAssi_id = req.user.id;
-
-    if (!status) {
-      return res.status(400).json({
-        success: false,
-        message: "status is required (ACCEPTED or REJECTED).",
-      });
-    }
-
-    const validStatuses = ["ACCEPTED", "REJECTED"];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: `Invalid status. Allowed values: ${validStatuses.join(", ")}`,
-      });
-    }
-
-    if (status === "ACCEPTED" && !return_shift_id) {
-      return res.status(400).json({
-        success: false,
-        message: "return_shift_id is required when accepting an exchange.",
-      });
-    }
-
-    const updatedExchange = await respondToExchange(
-      exchange_id,
-      status,
-      studAssi_id,
-      return_shift_id ? parseInt(return_shift_id) : null
-    );
-
-    res.status(200).json({
-      success: true,
-      message:
-        status === "ACCEPTED"
-          ? "Shift exchange accepted! Your shifts have been swapped."
-          : "Shift exchange request rejected.",
-      data: updatedExchange,
-    });
-  } catch (error) {
-    console.error("Error updating shift exchange:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Error updating shift exchange request.",
-    });
-  }
-};
 /**
  * Get my shift exchanges (as requester or accepter)
  */

@@ -1,44 +1,49 @@
 const express = require("express");
-const authenticate = require("../middlewares/authenticate");
-const reportDisruptionController = require("../controllers/reportDisruptionController");
-
 const router = express.Router();
+const reportDisruptionController = require("../controllers/reportDisruptionController");
+const authenticate = require("../middlewares/authenticate");
 
-// Report disruption (Student Assistant can report, Admin can create)
+// Student reports disruption
 router.post(
-  "/report",
-  authenticate("assistant", "admin"),
-  reportDisruptionController.createDisruption
+  "/report-disruption",
+  authenticate("assistant"),
+  reportDisruptionController.reportDisruption
 );
 
-// Get all disruptions (Both admin and student assistant)
+// Admin approves student-reported disruption
+router.put(
+  "/approve-disruption/:closure_id",
+  authenticate("admin"),
+  reportDisruptionController.approveStudentDisruption
+);
+
+// Admin logs disruption directly
+router.post(
+  "/log-disruption",
+  authenticate("admin"),
+  reportDisruptionController.logAdminDisruption
+);
+
+// Fetch disruptions
 router.get(
-  "/",
-  authenticate("admin", "assistant"),
+  "/disruptions",
+  authenticate(),
   reportDisruptionController.getAllDisruptions
 );
-
-// Get disruptions by location
 router.get(
-  "/location/:location_id",
-  authenticate("admin", "assistant"),
+  "/disruptions/location/:location_id",
+  authenticate(),
   reportDisruptionController.getDisruptionsByLocation
 );
-
-// Get student-reported closures (Admin only - for review)
 router.get(
-  "/student-reported",
+  "/disruptions/student-reported",
   authenticate("admin"),
   reportDisruptionController.getStudentReportedClosures
 );
-
-// Get admin-logged closures (Admin only)
 router.get(
-  "/admin-logged",
+  "/disruptions/admin-logged",
   authenticate("admin"),
   reportDisruptionController.getAdminLoggedClosures
 );
 
 module.exports = router;
-
-

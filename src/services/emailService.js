@@ -79,7 +79,7 @@ class EmailService {
         </div>
       `,
       text: `
-        Welcome to the Library Management System
+        Welcome to the e-Library Log System
         
         Dear ${name},
         
@@ -128,7 +128,7 @@ class EmailService {
     }
 
     const mailOptions = {
-      from: `"Library Management System" <${emailConfig.auth.user}>`,
+      from: `"e-Library Log System" <${emailConfig.auth.user}>`,
       to: recipientEmail,
       subject: "New Shift Exchange Request",
       html: `
@@ -171,7 +171,7 @@ class EmailService {
     }
 
     const mailOptions = {
-      from: `"Library Management System" <${emailConfig.auth.user}>`,
+      from: `"e-Library Log System" <${emailConfig.auth.user}>`,
       to: requesterEmail,
       subject: "Shift Exchange Accepted",
       html: `

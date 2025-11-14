@@ -136,7 +136,7 @@ async function main() {
     });
     if (!id1Exists) {
       iCenter = await prisma.location.create({
-        data: { location_id: 1, name: "iCenter" },
+        data: { location_id: 1, name: "iCenter", admin_id: 5 },
       });
     } else {
       // ID 1 exists but with wrong name - update it

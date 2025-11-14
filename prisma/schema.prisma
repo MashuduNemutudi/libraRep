@@ -99,6 +99,7 @@ model administrator {
   studentAssistants studentAssistant[]
   shiftExchanges    shiftExchange[]
   schedules         schedule[]
+  locations location[]
   leaveRequests     leaveRequest[]
   libraryClosures   libraryClosure[]
   created_Date      DateTime           @default(now())
@@ -230,6 +231,8 @@ enum Shift_Exchange_Status {
 model location {
   location_id        Int                @id @default(autoincrement())
   name               String
+  admin administrator @relation(fields: [admin_id], references: [admin_id])
+  admin_id Int
   studentAssistances studentAssistant[]
   schedules          schedule[]
   libraryClosures    libraryClosure[]

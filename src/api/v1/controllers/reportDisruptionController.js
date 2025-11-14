@@ -7,6 +7,7 @@ const {
   updateSchedulesForClosure,
   notifyStudentsInLocations,
 } = require("../../../services/reportDisruptionService");
+
 const { getIO } = require("../../../socket");
 const { createNotification } = require("../../../services/notificationService");
 const prisma = require("../../../config/prisma");
@@ -22,7 +23,6 @@ exports.reportDisruption = async (req, res) => {
     }
 
     const { reason, closure_date, closure_type } = req.body;
-
     if (!reason || !closure_date) {
       return res.status(400).json({
         success: false,
@@ -96,15 +96,31 @@ exports.approveStudentDisruption = async (req, res) => {
       data: { reviewed_by: req.user.id, reviewed_at: new Date() },
     });
 
-    // Cancel shifts
     await updateSchedulesForClosure(closure.loc_id, closure.closure_date);
 
-    // Notify students
-    await notifyStudentsInLocations(
+    // Get students to notify
+    const students = await notifyStudentsInLocations(
       [closure.loc_id],
       closure.closure_date,
       closure.reason
     );
+
+    const io = getIO();
+    for (const student of students) {
+      const notification = await createNotification({
+        title: "Library Closure Notice",
+        message: `A disruption has been approved for your location on ${closure.closure_date.toLocaleDateString()}: ${
+          closure.reason
+        }`,
+        type: "DISRUPTION",
+        user_id: student.user.user_id,
+      });
+
+      io.to(student.user.user_id.toString()).emit(
+        "newNotification",
+        notification
+      );
+    }
 
     res.json({
       success: true,
@@ -131,7 +147,6 @@ exports.logAdminDisruption = async (req, res) => {
     }
 
     const { reason, closure_date, loc_id, closure_type, locations } = req.body;
-
     if (!reason || !closure_date) {
       return res.status(400).json({
         success: false,
@@ -148,6 +163,32 @@ exports.logAdminDisruption = async (req, res) => {
       reported_by_student_id: null,
       locations,
     });
+
+    // Notify students
+    const locationIds =
+      locations || (Array.isArray(loc_id) ? loc_id : [loc_id]);
+    const students = await notifyStudentsInLocations(
+      locationIds,
+      closure_date,
+      reason
+    );
+
+    const io = getIO();
+    for (const student of students) {
+      const notification = await createNotification({
+        title: "Library Closure Notice",
+        message: `A disruption has been logged for your location on ${new Date(
+          closure_date
+        ).toLocaleDateString()}: ${reason}`,
+        type: "DISRUPTION",
+        user_id: student.user.user_id,
+      });
+
+      io.to(student.user.user_id.toString()).emit(
+        "newNotification",
+        notification
+      );
+    }
 
     res.status(201).json({
       success: true,

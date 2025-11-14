@@ -88,32 +88,32 @@ ${JSON.stringify(timetableData, null, 2)}
 
   try {
     // Use Gemini 2.5 Pro as the primary model
-    console.log("🔄 Using Gemini 2.5 Pro...");
+    console.log(" Using Gemini 2.5 Pro...");
     const model = genAI.getGenerativeModel({ model: "gemini-2.5-pro" });
     const result = await model.generateContent(prompt);
     const response = await result.response;
 
-    console.log("✅ Schedule generated successfully with Gemini 2.5 Pro");
+    //console.log(" Schedule generated successfully with Gemini 2.5 Pro");
 
     const scheduleJson = await response.text();
-    console.log("📦 Raw Gemini JSON response:", scheduleJson);
+    //console.log(" Raw Gemini JSON response:", scheduleJson);
     try {
       const jsonStart = scheduleJson.indexOf("[");
       const jsonEnd = scheduleJson.lastIndexOf("]") + 1;
       const cleanJson = scheduleJson.slice(jsonStart, jsonEnd);
       const scheduleArray = JSON.parse(cleanJson);
-      console.log(scheduleArray); // log the schedule to see if it works
+      //console.log(scheduleArray); // log the schedule to see if it works
       return scheduleArray;
     } catch (parseError) {
       console.error(
-        "❌ Failed to parse Gemini response as JSON:",
+        " Failed to parse Gemini response as JSON:",
         parseError.message
       );
       throw new Error("Invalid JSON format returned by Gemini.");
     }
   } catch (error) {
     console.warn(
-      "⚠️ Gemini 2.5 Pro failed, trying fallback models:",
+      "Gemini 2.5 Pro failed, trying fallback models:",
       error.message
     );
 
@@ -121,7 +121,7 @@ ${JSON.stringify(timetableData, null, 2)}
 
     for (const modelName of fallbackModels) {
       try {
-        console.log(`🔄 Trying fallback model: ${modelName}`);
+        console.log(`Trying fallback model: ${modelName}`);
         const fallbackModel = genAI.getGenerativeModel(
           { model: modelName },
           { apiVersion: "v1" }
@@ -137,14 +137,14 @@ ${JSON.stringify(timetableData, null, 2)}
         return scheduleArray;
       } catch (fallbackError) {
         console.warn(
-          `⚠️ Fallback model ${modelName} failed: ${fallbackError.message}`
+          ` Fallback model ${modelName} failed: ${fallbackError.message}`
         );
         continue;
       }
     }
 
     throw new Error(
-      "❌ All Gemini models failed. Please check your API key and network connection."
+      "All Gemini models failed. Please check your API key and network connection."
     );
   }
 }
@@ -197,7 +197,7 @@ async function saveTimetable(studentId, timetable) {
   }
 
   return {
-    message: `✅ ${createdEntries.length} timetable entries saved successfully.`,
+    message: `${createdEntries.length} timetable entries saved successfully.`,
     entries: createdEntries,
   };
 }
@@ -285,7 +285,7 @@ async function saveGeneratedSchedule(scheduleArray, ADMIN_ID) {
   }
 
   return {
-    message: `✅ ${createdShifts.length} shifts saved successfully.`,
+    message: ` ${createdShifts.length} shifts saved successfully.`,
     shifts: createdShifts,
   };
 }

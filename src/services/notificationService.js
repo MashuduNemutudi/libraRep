@@ -32,10 +32,16 @@ const getUnreadNotifications = async (user_id) => {
 };
 
 // Mark a single notification as read
-const markAsRead = async (notificationId) => {
-  return await prisma.notification.update({
-    where: { id: notificationId },
+const markAsRead = async (notificationId, user_id) => {
+  const updated = await prisma.notification.updateMany({
+    where: { id: notificationId, user_id },
     data: { isRead: true },
+  });
+
+  if (!updated.count) return null;
+
+  return await prisma.notification.findUnique({
+    where: { id: notificationId },
   });
 };
 
@@ -51,10 +57,12 @@ const markAllAsRead = async (user_id) => {
 };
 
 // Delete a single notification
-const deleteNotification = async (notificationId) => {
-  return await prisma.notification.delete({
-    where: { id: notificationId },
+const deleteNotification = async (notificationId, user_id) => {
+  const deleted = await prisma.notification.deleteMany({
+    where: { id: notificationId, user_id },
   });
+
+  return deleted.count > 0;
 };
 
 // Delete all notifications for a user

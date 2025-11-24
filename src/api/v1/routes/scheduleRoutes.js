@@ -25,4 +25,16 @@ router.post(
   scheduleController.saveSchedule
 );
 
+router.get(
+  "/timetable-meta",
+  authenticate("assistant"),
+  scheduleController.getTimetableMeta
+);
+
+router.get(
+  "/location/:locationId/timetable-status",
+  authenticate("admin"),
+  scheduleController.getTimetableStatusByLocation
+);
+
 module.exports = router;

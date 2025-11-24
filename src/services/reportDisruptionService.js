@@ -133,18 +133,18 @@ const createDisruption = async (data) => {
   return closures.length === 1 ? closures[0] : closures;
 };
 
+const reporterInclude = {
+  include: {
+    user: { select: { email: true } },
+  },
+};
+
 const getAllDisruptions = async () => {
   return await prisma.libraryClosure.findMany({
     include: {
       location: true,
       administrator: { select: { admin_id: true, name: true } },
-      reported_by_student: {
-        select: {
-          stud_Assistance_id: true,
-          name: true,
-          email: true,
-        },
-      },
+      reported_by_student: reporterInclude,
     },
     orderBy: { closure_date: "desc" },
   });
@@ -156,13 +156,7 @@ const getDisruptionsByLocation = async (location_id) => {
     include: {
       location: true,
       administrator: { select: { admin_id: true, name: true } },
-      reported_by_student: {
-        select: {
-          stud_Assistance_id: true,
-          name: true,
-          user: { select: { email: true } },
-        },
-      },
+      reported_by_student: reporterInclude,
     },
     orderBy: { closure_date: "desc" },
   });
@@ -176,13 +170,7 @@ const getStudentReportedClosures = async () => {
     },
     include: {
       location: true,
-      reported_by_student: {
-        select: {
-          stud_Assistance_id: true,
-          name: true,
-          user: { select: { email: true } },
-        },
-      },
+      reported_by_student: reporterInclude,
     },
     orderBy: { created_Date: "desc" },
   });

@@ -192,6 +192,99 @@ class EmailService {
       return { sent: false, error: error.message };
     }
   }
+
+  /**
+   * Send password reset code
+   */
+  static async sendPasswordResetCode(email, name, code) {
+    const transporter = getTransporter();
+    const emailConfig = getEmailConfig();
+
+    if (!transporter) {
+      console.warn("Email service not configured. Skipping password reset email.");
+      return {
+        sent: false,
+        message: "Email service not configured. Please set SMTP credentials.",
+      };
+    }
+
+    const mailOptions = {
+      from: `"e-Library Log System" <${emailConfig.auth.user}>`,
+      to: email,
+      subject: "Password Reset Code",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #003d82;">Password Reset Requested</h2>
+          <p>Hello ${name || "there"},</p>
+          <p>We received a request to reset your password. Use the code below within the next 15 minutes:</p>
+          <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin: 20px 0; text-align: center;">
+            <p style="font-size: 28px; letter-spacing: 6px; margin: 0;"><strong>${code}</strong></p>
+          </div>
+          <p>If you did not request this, you can safely ignore this email.</p>
+          <p style="color: #666; font-size: 12px;">This is an automated message. Please do not reply.</p>
+        </div>
+      `,
+      text: `
+        Password Reset Requested
+
+        Hello ${name || "there"},
+
+        We received a request to reset your password. Use this code within 15 minutes: ${code}
+
+        If you did not request this, you can ignore this email.
+      `,
+    };
+
+    try {
+      const info = await transporter.sendMail(mailOptions);
+      return { sent: true, messageId: info.messageId };
+    } catch (error) {
+      console.error("Error sending password reset email:", error);
+      return { sent: false, error: error.message };
+    }
+  }
+
+    /**
+   * Send password changed confirmation email
+   */
+  /**
+ * Send password changed confirmation email
+ */
+static async sendPasswordChangedConfirmation(email, name) {
+  const transporter = getTransporter();
+  const emailConfig = getEmailConfig();
+
+  if (!transporter) {
+    console.warn("Email service not configured. Skipping confirmation email.");
+    return { sent: false };
+  }
+
+  const mailOptions = {
+    from: `"e-Library Log System" <${emailConfig.auth.user}>`,
+    to: email,
+    subject: "Your Password Has Been Successfully Changed",
+    html: `
+      <div style="font-family: Arial; max-width: 600px; margin: auto;">
+        <h2 style="color: #003d82;">Password Updated</h2>
+        <p>Hello ${name || ""},</p>
+        <p>This email confirms that your password was successfully changed.</p>
+        <p>If this was not you, please reset your password immediately.</p>
+        <br/>
+        <p>Thank you,<br/>e-Library Log System</p>
+      </div>
+    `,
+  };
+
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    console.log("Password changed email sent:", info.messageId);
+    return { sent: true };
+  } catch (error) {
+    console.error("Error sending confirmation email:", error);
+    return { sent: false, error: error.message };
+  }
+}
+
 }
 
 module.exports = EmailService;

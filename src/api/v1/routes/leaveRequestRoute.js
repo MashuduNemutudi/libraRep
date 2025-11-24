@@ -49,6 +49,12 @@ router.put(
   leaveRequestController.uploadProof
 );
 
+router.delete(
+  "/myLeaveRequest/:leave_id",
+  authenticate('assistant'),
+  leaveRequestController.deleteMyLeaveRequest
+);
+
 router.get(
   "/student/:studAssi_id",
   authenticate('admin'),

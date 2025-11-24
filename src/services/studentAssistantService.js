@@ -289,61 +289,71 @@ const hardDeleteStudentAssistantByEmail = async (email) => {
     throw new Error("Student assistant not found");
   }
 
-  const [
-    leaveRequests,
-    attendances,
-    shifts,
-    requestedExchanges,
-    acceptedExchanges,
-  ] = await Promise.all([
-    prisma.leaveRequest.findMany({
-      where: { studAssi_id: studentAssistant.stud_Assistance_id },
-      take: 1,
-    }),
-    prisma.attendance.findMany({
-      where: { studAssi_id: studentAssistant.stud_Assistance_id },
-      take: 1,
-    }),
-    prisma.shift.findMany({
-      where: { studAssi_id: studentAssistant.stud_Assistance_id },
-      take: 1,
-    }),
-    prisma.shiftExchange.findMany({
-      where: { requester_id: studentAssistant.stud_Assistance_id },
-      take: 1,
-    }),
-    prisma.shiftExchange.findMany({
-      where: { accepter_id: studentAssistant.stud_Assistance_id },
-      take: 1,
-    }),
-  ]);
+  const studentId = studentAssistant.stud_Assistance_id;
+  const userId = studentAssistant.user_id;
 
-  const hasRelatedRecords =
-    leaveRequests.length > 0 ||
-    attendances.length > 0 ||
-    shifts.length > 0 ||
-    requestedExchanges.length > 0 ||
-    acceptedExchanges.length > 0;
+  return await prisma.$transaction(async (tx) => {
+    const studentShifts = await tx.shift.findMany({
+      where: {
+        OR: [{ studAssi_id: studentId }, { exchanged_studAssi_id: studentId }],
+      },
+      select: { shift_id: true },
+    });
 
-  if (hasRelatedRecords) {
-    const error = new Error(
-      "Student has references to other tables (leave requests, attendance, shifts, or shift exchanges). You may deactivate instead."
-    );
-    error.code = "HAS_RELATED_RECORDS";
-    error.canDeactivate = true;
-    throw error;
-  }
+    const shiftIds = studentShifts.map((shift) => shift.shift_id);
 
-  await prisma.studentAssistant.delete({
-    where: { stud_Assistance_id: studentAssistant.stud_Assistance_id },
+    if (shiftIds.length > 0) {
+      await tx.shiftExchange.deleteMany({
+        where: {
+          OR: [
+            { shiftFK_id: { in: shiftIds } },
+            { return_shift_id: { in: shiftIds } },
+          ],
+        },
+      });
+    }
+
+    await tx.shiftExchange.deleteMany({
+      where: {
+        OR: [
+          { requester_id: studentId },
+          { accepter_id: studentId },
+          { specific_assistant_id: studentId },
+        ],
+      },
+    });
+
+    await Promise.all([
+      tx.leaveRequest.deleteMany({ where: { studAssi_id: studentId } }),
+      tx.attendance.deleteMany({ where: { studAssi_id: studentId } }),
+      tx.timetable.deleteMany({ where: { studAssi_id: studentId } }),
+      tx.libraryClosure.updateMany({
+        where: { reported_by_student_id: studentId },
+        data: { reported_by_student_id: null },
+      }),
+    ]);
+
+    await tx.shift.deleteMany({
+      where: {
+        OR: [
+          { studAssi_id: studentId },
+          { exchanged_studAssi_id: studentId },
+        ],
+      },
+    });
+
+    await tx.schedule.deleteMany({ where: { studAssi_id: studentId } });
+
+    await tx.notification.deleteMany({ where: { user_id: userId } });
+
+    await tx.studentAssistant.delete({
+      where: { stud_Assistance_id: studentId },
+    });
+
+    await tx.user.delete({ where: { user_id: userId } });
+
+    return { deleted: true };
   });
-
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (user) {
-    await prisma.user.delete({ where: { user_id: user.user_id } });
-  }
-
-  return { deleted: true };
 };
 
 const getStudentsInLocation = async (location_id) => {

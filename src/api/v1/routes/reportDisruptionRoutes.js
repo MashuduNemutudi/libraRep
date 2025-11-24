@@ -3,10 +3,33 @@ const router = express.Router();
 const reportDisruptionController = require("../controllers/reportDisruptionController");
 const authenticate = require("../middlewares/authenticate");
 
+// Alias routes to support existing frontend paths without /disruptions prefix
+router.get(
+  "/",
+  authenticate("admin"),
+  reportDisruptionController.getAllDisruptions
+);
+router.get(
+  "/student-reported",
+  authenticate("admin"),
+  reportDisruptionController.getStudentReportedClosures
+);
+router.get(
+  "/admin-logged",
+  authenticate("admin"),
+  reportDisruptionController.getAdminLoggedClosures
+);
+
 // Student reports disruption
 router.post(
+  "/report",
+  authenticate("admin"),
+  reportDisruptionController.reportDisruption
+);
+// legacy path support
+router.post(
   "/report-disruption",
-  authenticate("assistant"),
+  authenticate("admin"),
   reportDisruptionController.reportDisruption
 );
 

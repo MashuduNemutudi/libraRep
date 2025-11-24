@@ -7,8 +7,7 @@ A comprehensive Student Assistant Absence & Leave Tracking System for managing l
 ```
 .
 ├── library-backend/      # Backend API (Node.js + Express + Prisma)
-├── frontend/            # Frontend Application (React + Vite)
-└── README.md            # This file
+└── README.md             # This file
 ```
 
 ## Features
@@ -46,12 +45,6 @@ A comprehensive Student Assistant Absence & Leave Tracking System for managing l
 - **Bcrypt** - Password hashing
 - **Nodemailer** - Email notifications
 - **Multer** - File uploads
-
-### Frontend
-- **React** - UI library
-- **Vite** - Build tool
-- **React Router** - Navigation
-- **Axios** - HTTP client
 
 ## Setup Instructions
 
@@ -105,30 +98,6 @@ npm start
 
 The backend API will run on `http://localhost:3000`
 
-### Frontend Setup
-
-1. Navigate to the frontend directory:
-```bash
-cd frontend
-```
-
-2. Install dependencies:
-```bash
-npm install
-```
-
-3. Update the API base URL in `frontend/src/config/api.js` if needed:
-```javascript
-baseURL: 'http://localhost:3000/api/v1'
-```
-
-4. Start the development server:
-```bash
-npm run dev
-```
-
-The frontend will run on `http://localhost:5173`
-
 ## Database Schema
 
 The system uses the following main models:
@@ -149,6 +118,28 @@ The system uses the following main models:
 - `POST /api/v1/auth/login` - User login
 - `POST /api/v1/auth/logout` - User logout
 - `PUT /api/v1/auth/update-password` - Update password
+- `POST /api/v1/auth/forgot-password` - Request password reset code (student assistant)
+- `POST /api/v1/auth/forgot-password/reset` - Reset password using a valid code
+
+### Reset Password Flow
+- **Request code**: Student assistant enters email, backend sends a six-digit code (and logs it in dev mode).
+- **Reset password**: Student assistant enters the code + new password (8–12 chars). Code is single-use and expires after 15 minutes.
+
+### Reset Password API Testing
+- Dev server: `http://localhost:3000` (update if yours differs).
+- Command Prompt example (escape quotes with `\"`):
+  ```
+  curl -X POST http://localhost:3000/api/v1/auth/forgot-password ^
+    -H "Content-Type: application/json" ^
+    -d "{\"email\":\"223914926@tut4life.ac.za\"}"
+  ```
+- PowerShell example (single quotes work directly):
+  ```
+  curl -X POST http://localhost:3000/api/v1/auth/forgot-password `
+    -H "Content-Type: application/json" `
+    -d '{"email":"223914926@tut4life.ac.za"}'
+  ```
+- Repeat with `/forgot-password/reset` including `code` + `newPassword`.
 
 ### Student Assistants
 - `GET /api/v1/student-assistants/displayAllStudentAssistants` - Get all students
@@ -196,7 +187,7 @@ The system uses the following main models:
 ## Development
 
 ### Running Tests
-Currently, the frontend displays API test results in the dashboards for manual testing.
+Use curl/Postman/ThunderClient against the endpoints above. Automated tests are not included yet.
 
 ### Code Structure
 The project follows a modular architecture:

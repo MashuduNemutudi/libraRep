@@ -15,14 +15,22 @@ const prisma = require("../../../config/prisma");
 // Student reports a disruption (notify admin only)
 exports.reportDisruption = async (req, res) => {
   try {
-    if (req.user.role !== "assistant") {
+    if (req.user.role !== "admin") {
       return res.status(403).json({
         success: false,
-        message: "Only student assistants can report disruptions",
+        message: "Only admins can report disruptions",
       });
     }
 
-    const { reason, closure_date, closure_type } = req.body;
+    const {
+      reason,
+      closure_date,
+      closure_type,
+      loc_id,
+      locations,
+      location_label,
+      location_labels,
+    } = req.body;
     if (!reason || !closure_date) {
       return res.status(400).json({
         success: false,
@@ -30,45 +38,111 @@ exports.reportDisruption = async (req, res) => {
       });
     }
 
-    const student = await prisma.studentAssistant.findUnique({
-      where: { user_id: req.user.id },
-      include: { administrator: true },
+    const adminRecord = await prisma.administrator.findUnique({
+      where: { admin_id: req.user.id },
+      select: {
+        admin_id: true,
+        name: true,
+      },
     });
 
-    if (!student) {
+    if (!adminRecord) {
       return res.status(404).json({
         success: false,
-        message: "Student assistant not found",
+        message: "Admin not found",
       });
     }
+    const adminId = adminRecord.admin_id;
 
-    const adminUserId = student.administrator.user_id;
+    const adminLocations = await prisma.location.findMany({
+      where: { admin_id: adminId },
+      select: { location_id: true, name: true },
+    });
+    const adminLocationIds = new Set(
+      adminLocations.map((loc) => loc.location_id)
+    );
+    const normalizeLabel = (label) =>
+      (label || "").toString().trim().toLowerCase();
+    const locationIdsFromLabels = (labels) => {
+      if (!labels || !labels.length) return [];
+      const normalized = labels
+        .map(normalizeLabel)
+        .filter((label) => label.length > 0);
+      if (!normalized.length) return [];
+      return adminLocations
+        .filter((loc) => normalized.includes(normalizeLabel(loc.name)))
+        .map((loc) => loc.location_id);
+    };
+
+    const sanitizeIds = (value) => {
+      if (value === undefined || value === null) {
+        return [];
+      }
+      const arrayValue = Array.isArray(value) ? value : [value];
+      return arrayValue
+        .map((item) => Number(item))
+        .filter(
+          (num) => Number.isInteger(num) && adminLocationIds.has(num)
+        );
+    };
+
+    let targetLocationIds = sanitizeIds(locations);
+    if (!targetLocationIds.length) {
+      targetLocationIds = sanitizeIds(loc_id);
+    }
+    if (!targetLocationIds.length) {
+      const labelCandidates = [
+        ...(location_label ? [location_label] : []),
+        ...(Array.isArray(location_labels) ? location_labels : []),
+      ];
+      targetLocationIds = locationIdsFromLabels(labelCandidates);
+    }
+    targetLocationIds = [...new Set(targetLocationIds)];
+
+    if (!targetLocationIds.length) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Invalid location selection. Please select a location that belongs to your campus.",
+      });
+    }
 
     const disruption = await createDisruption({
       reason,
       closure_date,
-      loc_id: 1, // placeholder
+      locations: targetLocationIds,
       closure_type: closure_type || "OTHER",
-      reviewed_by: null,
-      reported_by_student_id: student.stud_Assistance_id,
+      reviewed_by: req.user.id,
+      reported_by_student_id: null,
     });
 
-    // Notify admin
-    const notification = await createNotification({
-      title: "Disruption Reported",
-      message: `${student.name} reported a disruption: ${reason}`,
-      type: "DISRUPTION",
-      user_id: adminUserId,
-    });
+    const students = await notifyStudentsInLocations(
+      targetLocationIds,
+      closure_date,
+      reason
+    );
 
     const io = getIO();
-    io.to(adminUserId.toString()).emit("newNotification", notification);
+    for (const student of students) {
+      const notification = await createNotification({
+        title: "Library Closure Notice",
+        message: `A disruption has been reported for your location on ${new Date(
+          closure_date
+        ).toLocaleDateString()}: ${reason}`,
+        type: "DISRUPTION",
+        user_id: student.user.user_id,
+      });
+
+      io.to(student.user.user_id.toString()).emit(
+        "newNotification",
+        notification
+      );
+    }
 
     return res.status(201).json({
       success: true,
-      message: "Disruption notification sent to admin.",
+      message: "Disruption logged successfully and students notified.",
       data: disruption,
-      is_notification: true,
     });
   } catch (error) {
     console.error("Error reporting disruption:", error);

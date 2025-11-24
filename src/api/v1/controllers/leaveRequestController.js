@@ -393,6 +393,52 @@ exports.uploadProof = async (req, res, next) => {
   }
 };
 
+exports.deleteMyLeaveRequest = async (req, res) => {
+  try {
+    const { leave_id } = req.params;
+    const studAssi_id = req.user.id;
+
+    if (!leave_id) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required parameter: leave_id",
+      });
+    }
+
+    const existing = await prisma.leaveRequest.findFirst({
+      where: {
+        leave_id: parseInt(leave_id),
+        studAssi_id: parseInt(studAssi_id),
+      },
+      select: {
+        leave_id: true,
+      },
+    });
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Leave request not found or you do not have permission to clear it",
+      });
+    }
+
+    await prisma.leaveRequest.delete({
+      where: { leave_id: existing.leave_id },
+    });
+
+    return res.json({
+      success: true,
+      message: "Leave request cleared successfully",
+    });
+  } catch (error) {
+    console.error("Error clearing leave request:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Error clearing leave request",
+    });
+  }
+};
+
 exports.getLeaveRequestProof = async (req, res, next) => {
   try {
     const { leave_id } = req.params;

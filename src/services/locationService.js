@@ -1,20 +1,33 @@
 const prisma = require("../config/prisma");
 
+const normalizeName = (value) =>
+  (value || "")
+    .toString()
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
 const createLocation = async (name, adminId) => {
   try {
-    const existing = await prisma.location.findFirst({
-      where: {
-        name: { equals: name, mode: "insensitive" },
-        admin_id: adminId,
-      },
+    const inputName = (name || "").toString().trim();
+    if (!inputName) {
+      throw new Error("Location name is required");
+    }
+
+    const existingLocations = await prisma.location.findMany({
+      where: { admin_id: adminId },
     });
 
-    if (existing) {
+    const alreadyExists = existingLocations.some(
+      (loc) => normalizeName(loc.name) === normalizeName(inputName)
+    );
+
+    if (alreadyExists) {
       throw new Error("Location with this name already exists");
     }
 
     const newLocation = await prisma.location.create({
-      data: { name, admin_id: adminId },
+      data: { name: inputName, admin_id: adminId },
     });
 
     return newLocation;

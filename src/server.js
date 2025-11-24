@@ -1,4 +1,3 @@
-//server.js
 require("dotenv").config();
 const express = require("express");
 const bodyParser = require("body-parser");
@@ -28,13 +27,13 @@ app.use((req, res, next) => {
   const allowedOrigins = [
     "http://localhost:5173",
     "http://localhost:5174",
-    "http://localhost:3000",
-  ];
+    "http://localhost:8081",
+    "http://168.172.243.238",
+    ];
 
   if (origin && allowedOrigins.includes(origin)) {
     res.header("Access-Control-Allow-Origin", origin);
   } else if (origin && origin.includes("localhost")) {
-    // Allow any localhost port for development
     res.header("Access-Control-Allow-Origin", origin);
   }
 
@@ -45,18 +44,15 @@ app.use((req, res, next) => {
   );
   res.header("Access-Control-Allow-Credentials", "true");
 
-  if (req.method === "OPTIONS") {
-    res.sendStatus(200);
-  } else {
-    next();
-  }
+  if (req.method === "OPTIONS") return res.sendStatus(200);
+  next();
 });
 
 // Middleware
 app.use(express.json());
 app.use(bodyParser.json());
 
-// Register v1 API routes (CommonJS)
+// Register v1 API routes
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/shifts", shiftRoutes);
 app.use("/api/v1/shift-exchanges", shiftExchangeRoutes);
@@ -81,11 +77,8 @@ app.use(errorHandler);
 const port = process.env.PORT || 3100;
 const server = app.listen(port, () => {
   console.log(`✅ Server running on http://localhost:${port}`);
-  console.log(`✅ CORS enabled for http://localhost:5173`);
 });
 
-//Code for initializing a socket
+// Socket
 const io = require("./socket").init(server);
-io.on("connection", (socket) => {
-  console.log("User connected!");
-});
+io.on("connection", () => console.log("User connected!"));

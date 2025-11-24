@@ -1,3 +1,4 @@
+//notificationRoute.js
 const express = require("express");
 const router = express.Router();
 const notificationController = require("../controllers/notificationController");
@@ -18,6 +19,11 @@ router.get(
   authenticate("admin", "assistant"),
   notificationController.getNotifications
 );
+
+// routes/notificationRoutes.js
+router.post("/admin/broadcast", 
+  authenticate("assistant"), 
+  notificationController.broadcastToAdmins);
 
 // Get unread notifications
 router.get(
@@ -52,6 +58,13 @@ router.delete(
   "/deleteNotifications/all",
   authenticate("admin", "assistant"),
   notificationController.deleteAllNotifications
+);
+
+// Admin broadcast to their student assistants
+router.post(
+  "/admin/broadcast",
+  authenticate("admin"),
+  notificationController.sendAdminNotification
 );
 
 module.exports = router;

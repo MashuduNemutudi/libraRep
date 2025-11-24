@@ -260,52 +260,55 @@ exports.getMyShifts = async (req, res, next) => {
   }
 };
 
-exports.getStudentsInMyLocation = async (req, res, next) => {
+// GET /api/v1/student-assistants/studentsInMyLocation
+exports.getStudentsInMyLocation = async (req, res) => {
   try {
-    const studAssi_id = req.user.id;
-    const student = await prisma.studentAssistant.findUnique({
-      where: { stud_Assistance_id: studAssi_id },
-      select: { location_id: true, campus: true, schedule_type: true },
+    const currentUserId = req.user.id; // this is stud_Assistance_id
+
+    const currentStudent = await prisma.studentAssistant.findUnique({
+      where: { stud_Assistance_id: currentUserId },
+      select: {
+        location_id: true,
+        campus: true,
+        schedule_type: true,
+        schedule_type: true,
+      },
     });
 
-    if (!student) {
+    if (!currentStudent) {
       return res.status(404).json({
         success: false,
-        message: "Student assistant not found",
+        message: "Your account not found",
       });
     }
 
-    // Filter by location, campus, AND schedule_type (for shift exchanges)
-    const students = await prisma.studentAssistant.findMany({
+    const colleagues = await prisma.studentAssistant.findMany({
       where: {
-        location_id: student.location_id,
-        campus: student.campus, // Same campus
-        schedule_type: student.schedule_type, // Same schedule type
-        stud_Assistance_id: { not: studAssi_id },
+        location_id: currentStudent.location_id,
+        campus: currentStudent.campus,
+        schedule_type: currentStudent.schedule_type,
+        stud_Assistance_id: { not: currentUserId },
         status: "ACTIVE",
       },
       select: {
         stud_Assistance_id: true,
         name: true,
-        schedule_type: true,
-        user: {
-          select: {
-            email: true,
-          },
-        },
+      },
+      orderBy: {
+        name: "asc",
       },
     });
 
     res.json({
       success: true,
-      data: students,
-      count: students.length,
+      message: "Colleagues fetched successfully",
+      data: colleagues,
     });
   } catch (error) {
-    console.error("Error fetching students:", error);
+    console.error("Error in getStudentsInMyLocation:", error);
     res.status(500).json({
       success: false,
-      message: error.message || "Error fetching students",
+      message: "Failed to fetch colleagues",
     });
   }
 };
